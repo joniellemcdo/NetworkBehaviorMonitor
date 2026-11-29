@@ -1,0 +1,30 @@
+# Virtual environment
+.venv/
+venv/
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+
+# IDE settings
+.vscode/
+
+# Environment variables and secrets
+.env
+.streamlit/secrets.toml
+
+# Network capture files
+*.pcap
+*.pcapng
+
+# Temporary and log files
+*.log
+*.tmp
+
+# Operating system files
+.DS_Store
+Thumbs.db
+
+# Local backup files
+app_backup.py
