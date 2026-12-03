@@ -715,6 +715,57 @@ metrics = [
 ]
 
 
+# Readable reference guides for the advanced metrics.
+def show_general_guide(session_key, guide):
+    rows = {
+        "data_retransmission_rate": [
+            ("Below 1%", "Good", "#16835d"),
+            ("1–5%", "Possible delivery problems", "#a65d00"),
+            ("Above 5%", "Significant delivery problems", "#c03939"),
+        ],
+        "avg_rtt_ms": [
+            ("Below 20 ms", "Excellent", "#16835d"),
+            ("20 to under 50 ms", "Good", "#16835d"),
+            ("50–100 ms", "Fair", "#a65d00"),
+            ("Above 100 ms", "Slow", "#c03939"),
+        ],
+        "avg_throughput_mbps": [
+            ("Web browsing", "1–5 Mbps", None),
+            ("Video calls", "1–5 Mbps", None),
+            ("HD streaming", "3–10 Mbps", None),
+            ("4K streaming", "15–25+ Mbps", None),
+        ],
+        "avg_interarrival_ms": [
+            ("Shorter gaps", "Common during active internet usage", None),
+            ("Longer gaps", "Common during light usage or idle periods", None),
+        ],
+    }
+    with st.container(border=True):
+        st.markdown("**General guide**")
+        if session_key == "avg_throughput_mbps":
+            st.caption("Approximate bandwidth needs by activity")
+        if session_key not in rows:
+            st.write(guide)
+            return
+        for left, right, color in rows[session_key]:
+            dot = (f'<span aria-hidden="true" style="color:{color};margin-right:8px">●</span>'
+                   if color else "")
+            right_style = f"color:{color};" if color else ""
+            st.html(
+                '<div style="display:flex;flex-wrap:wrap;align-items:baseline;'
+                'justify-content:space-between;gap:6px 20px;padding:9px 0;'
+                'border-bottom:1px solid rgba(128,128,128,.18);font-size:0.95rem">'
+                f'<span>{dot}<strong>{html.escape(left)}</strong></span>'
+                f'<span style="{right_style}">{html.escape(right)}</span></div>'
+            )
+        if session_key == "avg_throughput_mbps":
+            st.info("Measured throughput shows how much data is moving, not your maximum internet speed.")
+        elif session_key == "avg_interarrival_ms":
+            st.info("There is no single normal number. Longer gaps do not necessarily indicate a connection problem.")
+        else:
+            st.caption("These are approximate reference ranges, not a diagnosis by themselves.")
+
+
 # Advanced Network Results
 def show_advanced(session, diagnosis, is_demo):
     if session is None:
@@ -800,7 +851,7 @@ def show_advanced(session, diagnosis, is_demo):
                 )
             )
 
-        st.caption("General guide: " + guide)
+        show_general_guide(session_key, guide)
         st.divider()
 
     # Historical graphs
