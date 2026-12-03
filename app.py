@@ -1,4 +1,6 @@
 import html
+import base64
+from io import BytesIO
 import os
 import shutil
 import time
@@ -22,10 +24,13 @@ from network_analysis import (
 )
 
 
+# Embedded ORCA logo (PNG, no extra asset file required)
+ORCA_LOGO = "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"
+
 # Page Configuration
 st.set_page_config(
-    page_title="Internet Health Monitor",
-    page_icon="🌐",
+    page_title="ORCA Network Health Monitor",
+    page_icon=BytesIO(base64.b64decode(ORCA_LOGO)),
     layout="centered"
 )
 
@@ -65,12 +70,31 @@ st.html("""
     color: #52617a;
 }
 
+.orca-logo {
+    display: block;
+    width: 100px;
+    height: 100px;
+    margin: 0 auto 12px;
+}
+.orca-wordmark {
+    font-size: 32px;
+    font-weight: 800;
+    letter-spacing: 8px;
+    color: #10243b;
+    text-align: center;
+}
+.start-heading {
+    text-align: center;
+    font-size: 20px;
+    font-weight: 650;
+    margin: 0 0 18px;
+}
 .brand {
     text-align: center;
     color: #5755bd;
-    font-size: 13px;
+    font-size: 20px;
     font-weight: 750;
-    letter-spacing: 2px;
+    letter-spacing: 0.3px;
     margin-bottom: 12px;
 }
 
@@ -200,6 +224,13 @@ st.html("""
     stroke-linecap: round;
     stroke-linejoin: round;
 }
+
+.wifi-symbol { position: relative; width: 64px; height: 58px; }
+.wifi-symbol i { position: absolute; left: 50%; transform: translateX(-50%); border: 4px solid transparent; border-top-color: var(--accent); border-radius: 50%; }
+.wifi-symbol i:nth-child(1) { width: 60px; height: 60px; top: 6px; }
+.wifi-symbol i:nth-child(2) { width: 42px; height: 42px; top: 18px; }
+.wifi-symbol i:nth-child(3) { width: 24px; height: 24px; top: 30px; }
+.wifi-symbol b { position: absolute; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); left: 50%; transform: translateX(-50%); top: 46px; }
 
 .orbit.live {
     animation: pulse 1.8s infinite;
@@ -489,15 +520,7 @@ def health_card(status, title, description):
          style="--accent:{accent}; --tint:{tint};">
 
         <div class="orbit {live_class}">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M2 8a16 16 0 0 1 20 0
-                         M5 12a11 11 0 0 1 14 0
-                         M8.5 16a5.5 5.5 0 0 1 7 0">
-                </path>
-                <circle cx="12" cy="20" r="1"
-                        fill="{accent}" stroke="none">
-                </circle>
-            </svg>
+            <div class="wifi-symbol" aria-hidden="true"><i></i><i></i><i></i><b></b></div>
         </div>
 
         <div class="eyebrow">
@@ -525,10 +548,12 @@ def recommendation_card(number, recommendation):
 
 
 def show_header():
-    st.html("""
+    st.html(f"""
     <div class="hero">
+        <img class="orca-logo" src="data:image/png;base64,{ORCA_LOGO}" alt="ORCA logo">
+        <div class="orca-wordmark">ORCA</div>
         <div class="brand">
-            INTERNET HEALTH MONITOR
+            Network Health Monitor
         </div>
         <h1>How’s your internet doing?</h1>
         <p>
@@ -543,9 +568,7 @@ def show_header():
 def show_home():
     show_header()
 
-    st.markdown(
-        "#### Choose how you'd like to get started"
-    )
+    st.html("<div class='start-heading'>Choose how you'd like to get started</div>")
 
     demo_col, live_col = st.columns(2, gap="medium")
 
@@ -553,12 +576,7 @@ def show_home():
         st.html("""
         <div class="mode-card">
             <div class="mode-icon demo-icon">
-                <svg viewBox="0 0 24 24">
-                    <circle cx="12" cy="12" r="10">
-                    </circle>
-                    <path d="M10 8l6 4-6 4z">
-                    </path>
-                </svg>
+                <img alt="" width="32" height="32" src="data:image/png;base64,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">
             </div>
 
             <h2>Demo Mode</h2>
@@ -593,10 +611,7 @@ def show_home():
         st.html("""
         <div class="mode-card">
             <div class="mode-icon live-icon">
-                <svg viewBox="0 0 24 24">
-                    <path d="M2 12h4l4-8 4 16 4-8h4">
-                    </path>
-                </svg>
+                <img alt="" width="32" height="32" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAABmJLR0QA/wD/AP+gvaeTAAADkklEQVR4nO2ZP2gTURzHPy9JzdWuOmj3dnARBBcHq2MdJeIYHGrHCopDKxw2ETuJoy3OKkERpOAkcbQK4iIKdm0LInSwSWNinkP+35/cn9zLPep9trx7737vvt+77717gYSEhISEhIT/FTGOIsa9azeQ8qoU8mst3Shivt4fR10/ZFQXaF/8UwAhxbxRnzhzCPOq6/pF7R1wKzdpTLENnOpvTmXS0xXz+Y7S2j5JqTx5dooFLBcPIOvNiyrrBkGdAGbeEHDH6ZAUHH0BJuu/F4Fp56NyTlXdoKjJADNvGI2DH7gKoE8OKLkDhrvfQpcciF4AM29IIW57ddMlByIXINs4uInd/V+2jkJeirp2GKIVwCX5JawC3y2NM8fN66cjrR+CSAVwefb3agesgyhb++uQA9EJ4PLsS3jIo1JVSN7bjmmQA5EJMNx9ELJRto+Kfz0QjQAe7gNUHrzaxZoDMBt3DkQigJf7PfTLgdEF8OF+Bx1zYGQB/LuvZw6MJkAA90HPHBhJgCDu99ArB8ILEND9DrrlgG1PcHI5d16mOOs5sn5wDmFzf3e4+60ckCJtbQz+XWDmjk3WuSJTnPQ7JEXqc2X1xceB0v0/jJXcMlAIPJk2EpZqhdJjr37GSu4bMDswuSD7A2bumNHgHXAhxDRXDgulYrdu76RzGWA5xAk7eLrfY7QcyNbFIuEuHmC5fa1AhEthCWvDnv1+HHPA7+vQzBtCyLvBZjdYnp2Z7p3fdweUG0DRaYQPtmqZqSe+Z+C0Hkgx52dstl5ZAMK/NqUssr5e787Fetx3CHZO0ORndYJNzNKfIPMIlQOtvcZtbALIDYT45DlXml+qqy8/9LfZ3gLVYmkL2PI62eiIMsgBAdo58MxtRHu3yer+3mGmtoT5phJmFkr/GBlG4PWAy26TkHIt7MVDrAIE+y5w2Wvcq07UfL55nIlNgEDfBYrchxgFaOFvPaDKfYhZAF85oNB9iF0A7xxQ6T7ELIBnDih2H2LPABiWA6rdBw0EcM2BMbgPWgjgnAPjcB80EMAtBwSsWPtG7T5oIEALew4AJyy/I3cfNBHAKQfsfaJ3H7QRwCkHBlDiPmgigEsOdFHlPmgiQAvHHACF7oNGAgjRLDu2K3QfdBLgb9MpCHerFeF7rzEM2gjQzoG3/W1SiPt+d5rDkvbuMj4al2c20zKVEYh9YK1WKG3EPaeEhISEhISEo8s/LBm5yfFNvuQAAAAASUVORK5CYII=">
             </div>
 
             <h2>Live Monitoring</h2>
@@ -629,7 +644,7 @@ def show_home():
     st.divider()
 
     st.caption(
-        "Internet Health Monitor | "
+        "ORCA Network Health Monitor | "
         "Real-Time Network Behavior Monitor | "
         "CIS 554"
     )
@@ -966,37 +981,63 @@ packets that had to be sent again.
 
 # Local Installation Information
 def show_installation_info():
-    health_card(
-        "ready",
-        "Live monitoring requires local setup",
+    st.subheader("Check your actual internet connection")
+    st.write(
+        "Download ORCA to monitor your network in real time "
+        "and receive personalized troubleshooting recommendations."
+    )
+    st.caption(
         "The hosted website cannot access network packets "
         "or Wireshark on your computer."
     )
 
-    st.subheader("How to use Live Monitoring")
+    # Serve the ZIP from the application folder when available.
+    package_name = "ORCA-NetworkHealthMonitor.zip"
+    package_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), package_name)
+    if os.path.isfile(package_path):
+        with open(package_path, "rb") as package:
+            st.download_button(
+                "Download ORCA for Windows",
+                data=package.read(),
+                file_name=package_name,
+                mime="application/zip",
+                type="primary",
+                use_container_width=True,
+            )
+    else:
+        st.info("The download package is not available in this copy of ORCA. Use the online website to download it.")
 
-    st.markdown("""
-1. Download the Internet Health Monitor source code.
-2. Install Python on your Windows computer.
-3. Install Wireshark, including Npcap and TShark.
-4. Install the required Python packages.
-5. Launch the application locally.
-""")
-
-    st.code(
-        "python -m pip install -r requirements.txt\n"
-        "python -m streamlit run app.py",
-        language="bash"
-    )
-
+    st.caption("ZIP package · Windows 10/11 · Version 1.0")
     st.info(
-        "The downloadable installation package will be "
-        "provided with the completed project."
+        "Using a MacBook or another operating system? "
+        "Live Monitoring is currently available for Windows only. "
+        "You can still explore all four simulated network conditions "
+        "using Demo Mode in your browser."
     )
+    st.divider()
+    st.subheader("Get started in three easy steps")
+    st.markdown("""
+1. **Download:** Save the ORCA ZIP package to your computer.
+2. **Extract:** Right-click the ZIP file and select Extract All.
+3. **Launch:** Open the extracted folder and double-click `ORCA.bat`.
+""")
+    st.info(
+        "First-time setup: ORCA automatically prepares its Python environment "
+        "and installs the required packages. If Python or Wireshark is missing, "
+        "the launcher will guide you. Keep the Command Prompt window open while using ORCA."
+    )
+    with st.expander("System requirements"):
+        st.markdown("""
+- Windows 10 or 11 (tested on Windows 11)
+- [Python 3.13](https://www.python.org/downloads/) — select Add Python to PATH
+- [Wireshark](https://www.wireshark.org/download.html) with TShark and Npcap
+- Internet access for package installation
 
+After installing missing prerequisites, double-click `ORCA.bat` again.
+""")
+    st.divider()
     st.button(
         "Explore Demo Instead",
-        type="primary",
         use_container_width=True,
         on_click=change_page,
         args=("demo",)
